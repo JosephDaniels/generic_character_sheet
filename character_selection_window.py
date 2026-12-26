@@ -18,13 +18,12 @@ class GenericCharacterEditorWindow(tk.Toplevel):
 
         self.character_directory = character_directory or os.path.join(
             os.getcwd(),
-            "data",
             "character_sheets",
-            "generic",
         )
         os.makedirs(self.character_directory, exist_ok=True)
 
-        self.characters = {}
+        self.characters = {}       # display name -> file path
+        self.character_entries = []  # parallel list for the listbox
         self.selected_character = None
         self.selected_file_path = None
 
@@ -130,6 +129,7 @@ class GenericCharacterEditorWindow(tk.Toplevel):
     def load_character_list(self):
         self.character_listbox.delete(0, tk.END)
         self.characters.clear()
+        self.character_entries = []
 
         if not os.path.isdir(self.character_directory):
             return
@@ -139,9 +139,25 @@ class GenericCharacterEditorWindow(tk.Toplevel):
                 continue
 
             file_path = os.path.join(self.character_directory, filename)
-            display_name = os.path.splitext(filename)[0].replace("_", " ")
-            self.characters[display_name] = file_path
-            self.character_listbox.insert(tk.END, display_name)
+
+            try:
+                character = Character.load_from_json(file_path)
+                label = character.display_name or os.path.splitext(filename)[0]
+            except Exception:
+                # Unreadable JSON: fall back to the filename so the file
+                # is still visible and can be investigated.
+                label = os.path.splitext(filename)[0].replace("_", " ")
+
+            # Keep labels unique in the listbox even if two characters
+            # share a preferred name.
+            unique_label = label
+            suffix = 2
+            while unique_label in self.characters:
+                unique_label = f"{label} ({suffix})"
+                suffix += 1
+
+            self.characters[unique_label] = file_path
+            self.character_listbox.insert(tk.END, unique_label)
 
         if not self.characters:
             self.info_label.configure(text="No generic characters found.")
@@ -155,8 +171,8 @@ class GenericCharacterEditorWindow(tk.Toplevel):
         if not selection:
             return
 
-        display_name = self.character_listbox.get(selection[0])
-        file_path = self.characters.get(display_name)
+        label = self.character_listbox.get(selection[0])
+        file_path = self.characters.get(label)
         if not file_path:
             return
 
@@ -169,23 +185,17 @@ class GenericCharacterEditorWindow(tk.Toplevel):
         except Exception as error:
             self.info_label.configure(
                 text=(
-                    f"Selected character:\n\n{display_name}\n\n"
+                    f"Selected character:\n\n{label}\n\n"
                     f"File:\n{file_path}\n\n"
                     f"(Could not preview details: {error})"
                 )
             )
 
     def display_character_information(self, character):
-        information = (
-            f"Name: {character.display_name}\n"
-            f"Full Name: {character.full_name}\n"
-            f"Age: {character.age}\n"
-            f"Gender: {character.gender}\n"
-            f"Description: {character.description}\n\n"
-            f"Campaign: {character.campaign}\n"
-            f"Creator: {character.creator_name}\n"
-            f"Character ID: {character.character_id}\n\n"
-            f"File: {self.selected_file_path}"
+        information = character.get_character_sheet()
+        information += (
+            "\n\n"
+            f"File: {self.selected_file_path}\n"
         )
         self.info_label.configure(text=information)
 
@@ -203,8 +213,8 @@ class GenericCharacterEditorWindow(tk.Toplevel):
             )
             return
 
-        display_name = self.character_listbox.get(selection[0])
-        file_path = self.characters.get(display_name)
+        label = self.character_listbox.get(selection[0])
+        file_path = self.characters.get(label)
         if not file_path:
             messagebox.showerror(
                 "Load Failed",

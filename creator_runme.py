@@ -606,55 +606,16 @@ class GenericCharacterApp(tk.Tk):
         self._on_close()
 
     def save_character(self):
-        # Filenames use the government name: FIRSTNAME_MIDDLENAME_LASTNAME.
-        # Government names are stable (preferred names can change), so the
-        # file keeps the same name for its whole life.
-        parts = [
-            p for p in (
-                self.character.first_name,
-                self.character.middle_name,
-                self.character.last_name,
-            )
-            if p
-        ]
-        base_name = "_".join(parts)
-
-        invalid_characters = '<>:"/\\|?*'
-
-        if not base_name:
-            messagebox.showerror(
-                "Missing Name",
-                "The character has no government name to build a filename from.",
-                parent=self,
-            )
-            return False
-
-        if any(char in base_name for char in invalid_characters):
-            messagebox.showerror(
-                "Invalid Character Name",
-                "The government name contains characters that cannot be "
-                'used in a filename:\n\n< > : " / \\ | ? *',
-                parent=self,
-            )
-            return False
-
+        # The canonical filename (first_middle_last_<id8>.json) and all
+        # filename validation live on Character. The creator just picks
+        # the directory and delegates.
         save_directory = self.save_directory or os.path.join(
             os.getcwd(), "character_sheets"
         )
-        os.makedirs(save_directory, exist_ok=True)
-
-        file_name = base_name
-        counter = 2
-        file_path = os.path.join(save_directory, f"{file_name}.json")
-
-        while os.path.exists(file_path):
-            file_name = f"{base_name}_{counter}"
-            file_path = os.path.join(save_directory, f"{file_name}.json")
-            counter += 1
 
         try:
-            self.character.save_to_json(file_path)
-        except (OSError, TypeError, ValueError) as error:
+            self.character.save_to_json(directory=save_directory)
+        except (ValueError, OSError, TypeError) as error:
             messagebox.showerror(
                 "Save Failed",
                 f"Could not save the character:\n\n{error}",
@@ -663,7 +624,6 @@ class GenericCharacterApp(tk.Tk):
             return False
 
         return True
-
 
 # Backwards-compatible alias if another module still imports GenericCharacterWindow.
 GenericCharacterWindow = GenericCharacterApp

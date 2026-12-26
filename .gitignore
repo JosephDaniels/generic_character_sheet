@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+/character_sheets/Silly_Goober.json
+/character_sheets/Stray_Vamp_Kitty.json
+/character_sheets/
