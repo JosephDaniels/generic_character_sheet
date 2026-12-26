@@ -161,31 +161,10 @@ class GenericCharacterEditor(tk.Toplevel):
 
         # BASIC INFORMATION
         self.create_section(container, "Basic Information")
-        self.create_entry(container, "Character Name", "name")
+        self.create_entry(container, "Preferred Name", "name")
         self.create_entry(container, "First Name", "first_name")
         self.create_entry(container, "Middle Name", "middle_name")
         self.create_entry(container, "Last Name", "last_name")
-
-        self.full_name_preview = tk.StringVar()
-
-        tk.Label(
-            container,
-            text="Full Name",
-            fg="white",
-            bg="#1e1e1e",
-            anchor="w",
-        ).pack(fill="x")
-
-        tk.Label(
-            container,
-            textvariable=self.full_name_preview,
-            fg="#aaaaaa",
-            bg="#1e1e1e",
-            anchor="w",
-        ).pack(fill="x", pady=(0, 8))
-
-        for key in ("first_name", "middle_name", "last_name"):
-            self.entries[key].bind("<KeyRelease>", self.update_full_name_preview)
 
         # ALIASES
         self.create_section(container, "Aliases")
@@ -197,6 +176,7 @@ class GenericCharacterEditor(tk.Toplevel):
         self.create_entry(container, "Gender (Optional)", "gender")
         self.create_entry(container, "Pronouns (Optional)", "pronouns")
         self.create_entry(container, "Species / Ancestry", "species")
+        self.create_entry(container, "Hometown", "hometown")
 
         # APPEARANCE
         self.create_section(container, "Appearance")
@@ -213,17 +193,32 @@ class GenericCharacterEditor(tk.Toplevel):
         # PERSONALITY AND BACKGROUND
         self.create_section(container, "Personality and Background")
         self.create_text_box(container, "Personality", "personality", height=3)
-        self.create_text_box(container, "History / Background", "history", height=5)
+        self.create_text_box(container, "Background", "background", height=4)
+        self.create_text_box(container, "Beliefs", "beliefs", height=3)
+        self.create_text_box(container, "History", "history", height=5)
+        self.create_text_box(container, "Journal", "journal", height=4)
         self.create_text_box(container, "Notes", "notes", height=4)
 
+        # ORIGINS AND STANDING
+        self.create_section(container, "Origins and Standing")
+        self.create_text_box(container, "Affiliations (one per line)", "affiliations", height=3)
+        self.create_text_box(container, "Titles (one per line)", "titles", height=3)
+        self.create_text_box(container, "Languages (one per line)", "languages", height=3)
+
         # CAMPAIGN AND TAGS
-        self.create_section(container, "Additional Information")
+        self.create_section(container, "Campaign and Tags")
         self.create_entry(container, "Campaign", "campaign")
         self.create_entry(container, "Tags (comma-separated)", "tags")
 
+        # AVAILABILITY AND OWNERSHIP
+        self.create_section(container, "Availability")
         self.create_checkbox(container, "Playable", "playable")
-        self.create_checkbox(container, "Private", "private")
-        self.create_checkbox(container, "Available for Adoption", "adoptable")
+        self.create_checkbox(container, "Publicly Visible", "is_public")
+        self.create_checkbox(container, "Adoptable", "adoptable")
+
+        self.create_section(container, "Ownership")
+        self.create_entry(container, "Creator Name", "creator_name")
+        self.create_entry(container, "Discord Username", "discord_username")
 
         tk.Frame(container, bg="#1e1e1e", height=30).pack(fill="x")
 
@@ -296,6 +291,7 @@ class GenericCharacterEditor(tk.Toplevel):
             "gender",
             "pronouns",
             "species",
+            "hometown",
             "hair_colour",
             "eye_colour",
             "skin_colour",
@@ -305,18 +301,28 @@ class GenericCharacterEditor(tk.Toplevel):
             "portrait",
             "age",
             "campaign",
+            "creator_name",
+            "discord_username",
         )
 
         for key in entry_fields:
             value = getattr(character, key, "")
             self.entries[key].insert(0, "" if value is None else str(value))
 
-        self.update_full_name_preview()
+        for key in ("aliases", "affiliations", "titles", "languages"):
+            values = getattr(character, key, []) or []
+            self.text_boxes[key].insert("1.0", "\n".join(values))
 
-        aliases = getattr(character, "aliases", []) or []
-        self.text_boxes["aliases"].insert("1.0", "\n".join(aliases))
-
-        text_fields = ("description", "notable_marks", "personality", "history", "notes")
+        text_fields = (
+            "description",
+            "notable_marks",
+            "personality",
+            "background",
+            "beliefs",
+            "history",
+            "journal",
+            "notes",
+        )
         for key in text_fields:
             value = getattr(character, key, "") or ""
             self.text_boxes[key].insert("1.0", str(value))
@@ -324,19 +330,8 @@ class GenericCharacterEditor(tk.Toplevel):
         self.entries["tags"].insert(0, ", ".join(character.tags or []))
 
         self.checkboxes["playable"].set(bool(character.playable))
-        self.checkboxes["private"].set(not bool(character.is_public))
+        self.checkboxes["is_public"].set(bool(character.is_public))
         self.checkboxes["adoptable"].set(bool(character.adoptable))
-
-    # --------------------------------------------------
-    # FULL NAME PREVIEW
-    # --------------------------------------------------
-
-    def update_full_name_preview(self, event=None):
-        first = self.entries["first_name"].get().strip()
-        middle = self.entries["middle_name"].get().strip()
-        last = self.entries["last_name"].get().strip()
-        full_name = " ".join(part for part in (first, middle, last) if part)
-        self.full_name_preview.set(full_name)
 
     # --------------------------------------------------
     # CANCEL / DELETE / SAVE
@@ -375,12 +370,11 @@ class GenericCharacterEditor(tk.Toplevel):
     def save_changes(self):
         character = self.character
 
-        character.name = self.entries["name"].get().strip()
-        character.first_name = self.entries["first_name"].get().strip()
-        character.middle_name = self.entries["middle_name"].get().strip()
-        character.last_name = self.entries["last_name"].get().strip()
+        preferred_name = self.entries["name"].get().strip()
+        first_name = self.entries["first_name"].get().strip()
+        last_name = self.entries["last_name"].get().strip()
 
-        if not character.first_name or not character.last_name:
+        if not first_name or not last_name:
             messagebox.showwarning(
                 "Missing Information",
                 "First Name and Last Name are required.",
@@ -388,12 +382,36 @@ class GenericCharacterEditor(tk.Toplevel):
             )
             return
 
+        if not preferred_name:
+            messagebox.showwarning(
+                "Missing Information",
+                "Preferred Name is required.",
+                parent=self,
+            )
+            return
+
+        character.name = preferred_name
+        character.first_name = first_name
+        character.middle_name = self.entries["middle_name"].get().strip()
+        character.last_name = last_name
+
         character.full_name = " ".join(
-            part for part in (character.first_name, character.middle_name, character.last_name) if part
+            part
+            for part in (
+                character.first_name,
+                character.middle_name,
+                character.last_name,
+            )
+            if part
         )
 
-        aliases_text = self.text_boxes["aliases"].get("1.0", "end-1c")
-        character.aliases = [alias.strip() for alias in aliases_text.splitlines() if alias.strip()]
+        for key in ("aliases", "affiliations", "titles", "languages"):
+            raw = self.text_boxes[key].get("1.0", "end-1c")
+            setattr(
+                character,
+                key,
+                [line.strip() for line in raw.splitlines() if line.strip()],
+            )
 
         age_text = self.entries["age"].get().strip()
         if age_text:
@@ -412,37 +430,62 @@ class GenericCharacterEditor(tk.Toplevel):
         else:
             character.age = None
 
-        character.gender = self.entries["gender"].get().strip()
-        character.pronouns = self.entries["pronouns"].get().strip()
-        character.species = self.entries["species"].get().strip()
-        character.description = self.text_boxes["description"].get("1.0", "end-1c").strip()
-        character.hair_colour = self.entries["hair_colour"].get().strip()
-        character.eye_colour = self.entries["eye_colour"].get().strip()
-        character.skin_colour = self.entries["skin_colour"].get().strip()
-        character.height = self.entries["height"].get().strip()
-        character.weight = self.entries["weight"].get().strip()
-        character.build = self.entries["build"].get().strip()
-        character.notable_marks = self.text_boxes["notable_marks"].get("1.0", "end-1c").strip()
-        character.portrait = self.entries["portrait"].get().strip()
-        character.personality = self.text_boxes["personality"].get("1.0", "end-1c").strip()
-        character.history = self.text_boxes["history"].get("1.0", "end-1c").strip()
-        character.notes = self.text_boxes["notes"].get("1.0", "end-1c").strip()
-        character.campaign = self.entries["campaign"].get().strip()
+        for key in (
+            "gender",
+            "pronouns",
+            "species",
+            "hometown",
+            "hair_colour",
+            "eye_colour",
+            "skin_colour",
+            "height",
+            "weight",
+            "build",
+            "portrait",
+            "campaign",
+            "creator_name",
+            "discord_username",
+        ):
+            setattr(character, key, self.entries[key].get().strip())
 
-        tags = self.entries["tags"].get().strip()
-        character.tags = [tag.strip() for tag in tags.split(",") if tag.strip()]
+        for key in (
+            "description",
+            "notable_marks",
+            "personality",
+            "background",
+            "beliefs",
+            "history",
+            "journal",
+            "notes",
+        ):
+            setattr(
+                character,
+                key,
+                self.text_boxes[key].get("1.0", "end-1c").strip(),
+            )
 
-        character.playable = self.checkboxes["playable"].get()
-        character.is_public = not self.checkboxes["private"].get()
-        character.adoptable = self.checkboxes["adoptable"].get()
+        tags_text = self.entries["tags"].get().strip()
+        character.tags = [tag.strip() for tag in tags_text.split(",") if tag.strip()]
+
+        character.playable = bool(self.checkboxes["playable"].get())
+        character.is_public = bool(self.checkboxes["is_public"].get())
+        character.adoptable = bool(self.checkboxes["adoptable"].get())
 
         try:
             character.save_to_json(self.file_path)
         except (OSError, ValueError, TypeError) as error:
-            messagebox.showerror("Save Failed", f"Could not save character:\n\n{error}", parent=self)
+            messagebox.showerror(
+                "Save Failed",
+                f"Could not save character:\n\n{error}",
+                parent=self,
+            )
             return
 
-        messagebox.showinfo("Character Saved", f"{character.display_name} has been updated!", parent=self)
+        messagebox.showinfo(
+            "Character Saved",
+            f"{character.display_name} has been updated!",
+            parent=self,
+        )
         self.destroy()
 
     # --------------------------------------------------

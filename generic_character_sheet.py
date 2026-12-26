@@ -44,8 +44,19 @@ class Character:
         "portrait",
         # Personality and background
         "personality",
+        "background",
+        "beliefs",
         "history",
+        "journal",
         "notes",
+        # Origins and standing
+        "hometown",
+        "affiliations",
+        "titles",
+        # Possessions and language
+        "inventory",
+        "equipment",
+        "languages",
         # Campaign information
         "campaign",
         "tags",
@@ -61,6 +72,17 @@ class Character:
         "date_created",
         "date_modified",
         "last_login",
+    )
+
+    # Fields holding one-or-many values. A bare string is wrapped
+    # into a single-item list rather than split into characters.
+    LIST_FIELDS = (
+        "aliases",
+        "affiliations",
+        "titles",
+        "inventory",
+        "languages",
+        "tags",
     )
 
     def __init__(self, name="", **kwargs):
@@ -108,14 +130,51 @@ class Character:
         # PERSONALITY AND BACKGROUND
         # --------------------------------------------------
         self.personality = kwargs.get("personality", "")
+        self.background = kwargs.get("background", "")
+        self.beliefs = kwargs.get("beliefs", "")
         self.history = kwargs.get("history", "")
+        self.journal = kwargs.get("journal", "")
         self.notes = kwargs.get("notes", "")
+
+        # --------------------------------------------------
+        # ORIGINS AND STANDING
+        # --------------------------------------------------
+        self.hometown = kwargs.get("hometown", "")
+
+        affiliations = kwargs.get("affiliations") or []
+        if isinstance(affiliations, str):
+            affiliations = [affiliations]
+        self.affiliations = list(affiliations)
+
+        titles = kwargs.get("titles") or []
+        if isinstance(titles, str):
+            titles = [titles]
+        self.titles = list(titles)
+
+        # --------------------------------------------------
+        # POSSESSIONS AND LANGUAGE
+        # --------------------------------------------------
+        inventory = kwargs.get("inventory") or []
+        if isinstance(inventory, str):
+            inventory = [inventory]
+        self.inventory = list(inventory)
+
+        self.equipment = dict(kwargs.get("equipment") or {})
+
+        languages = kwargs.get("languages") or []
+        if isinstance(languages, str):
+            languages = [languages]
+        self.languages = list(languages)
 
         # --------------------------------------------------
         # CAMPAIGN INFORMATION
         # --------------------------------------------------
         self.campaign = kwargs.get("campaign") or ""
-        self.tags = list(kwargs.get("tags") or [])
+
+        tags = kwargs.get("tags") or []
+        if isinstance(tags, str):
+            tags = [tags]
+        self.tags = list(tags)
 
         # --------------------------------------------------
         # AVAILABILITY AND PRIVACY
@@ -154,8 +213,14 @@ class Character:
     def to_dict(self):
         """Convert the character into JSON-compatible data."""
         data = {field: getattr(self, field) for field in self.CANONICAL_FIELDS}
-        data["aliases"] = list(self.aliases)
-        data["tags"] = list(self.tags)
+
+        # Copy mutable containers so the returned data cannot
+        # alias the live character.
+        for field in self.LIST_FIELDS:
+            data[field] = list(getattr(self, field))
+
+        data["equipment"] = dict(self.equipment)
+
         return data
 
     @classmethod
